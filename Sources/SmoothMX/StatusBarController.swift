@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import ServiceManagement
 
 final class StatusBarController: NSObject, NSMenuDelegate {
     private let statusItem: NSStatusItem
@@ -16,11 +17,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let iconInactive: NSImage?
     private let iconWarning: NSImage?
 
-    private static let launchAgentLabel = "com.smoothmx.app"
-    private static var launchAgentURL: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/LaunchAgents/\(launchAgentLabel).plist")
-    }
+    private static let legacyLaunchAgentURL: URL = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/LaunchAgents/com.smoothmx.app.plist")
 
     init(
         initialConfig: MouseConfig,
@@ -53,9 +51,18 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
         super.init()
 
+        migrateLegacyLaunchAgentIfNeeded()
         self.menu.delegate = self
         self.statusItem.menu = menu
         renderIcon()
+    }
+
+    private func migrateLegacyLaunchAgentIfNeeded() {
+        let fm = FileManager.default
+        let url = Self.legacyLaunchAgentURL
+        guard fm.fileExists(atPath: url.path) else { return }
+        try? SMAppService.mainApp.register()
+        try? fm.removeItem(at: url)
     }
 
     func update(status: ConnectionStatus, config: MouseConfig) {
@@ -366,30 +373,18 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
 
     private var isLaunchAtLoginEnabled: Bool {
-        FileManager.default.fileExists(atPath: Self.launchAgentURL.path)
+        SMAppService.mainApp.status == .enabled
     }
 
     @objc private func toggleLaunchAtLogin() {
-        let fm = FileManager.default
-        let url = Self.launchAgentURL
-
-        if fm.fileExists(atPath: url.path) {
-            try? fm.removeItem(at: url)
+        let service = SMAppService.mainApp
+        if service.status == .enabled {
+            try? service.unregister()
         } else {
-            let executablePath = Bundle.main.executablePath
-                ?? "/Applications/SmoothMX.app/Contents/MacOS/SmoothMX"
-            let plist: [String: Any] = [
-                "Label": Self.launchAgentLabel,
-                "ProgramArguments": [executablePath],
-                "RunAtLoad": true,
-                "KeepAlive": false,
-                "LimitLoadToSessionType": "Aqua"
-            ]
-            try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            if let data = try? PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0) {
-                try? data.write(to: url, options: .atomic)
-            }
+            try? service.register()
         }
+        // Ensure no legacy LaunchAgent plist remains
+        try? FileManager.default.removeItem(at: Self.legacyLaunchAgentURL)
     }
 
     @objc private func handleQuit() {
