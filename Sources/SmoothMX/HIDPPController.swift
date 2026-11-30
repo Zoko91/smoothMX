@@ -760,6 +760,10 @@ final class HIDPPController {
         // 4c. Root GetFeature replies (tagged by unique per-feature swID 0x01...0x06)
         if fIdx == 0x00 && fn == 0,
            let spec = Self.featureLookupSpec.first(where: { $0.swID == sw }) {
+            if !isMouseOnline {
+                isMouseOnline = true
+                emitStatus()
+            }
             let discoveredIdx = b[4]
             if discoveredIdx != 0 {
                 featureIndices[spec.featureID] = discoveredIdx
@@ -827,7 +831,6 @@ final class HIDPPController {
                 let isMouse = (rawType == 0x02 || rawType == 0x08 || rawType == 0x09)
                 if isMouse && mouseSlot == nil {
                     mouseSlot = targetSlot
-                    isMouseOnline = true
                     // Clear remaining slot queries except this slot's name query, then start feature discovery
                     txQueue.removeAll { pkt in
                         if case .receiverQuery(let s) = pkt.kind {
@@ -855,7 +858,6 @@ final class HIDPPController {
                 let deviceType = b[11] & 0x0F
                 if (deviceType == 0x02 || deviceType == 0x08) && mouseSlot == nil {
                     mouseSlot = targetSlot
-                    isMouseOnline = true
                     txQueue.removeAll { pkt in
                         if case .receiverQuery(let s) = pkt.kind {
                             return s != (0x40 + (targetSlot - 1))

@@ -3,7 +3,7 @@ import ApplicationServices
 import ServiceManagement
 
 final class StatusBarController: NSObject, NSMenuDelegate {
-    private let statusItem: NSStatusItem
+    private var statusItem: NSStatusItem?
     private let menu = NSMenu()
 
     private let onConfigChange: (MouseConfig) -> Void
@@ -47,13 +47,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         warning?.isTemplate = true
         self.iconWarning = warning
 
-        self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-
         super.init()
 
         migrateLegacyLaunchAgentIfNeeded()
         self.menu.delegate = self
-        self.statusItem.menu = menu
         renderIcon()
     }
 
@@ -72,7 +69,28 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
 
     private func renderIcon() {
-        guard let button = statusItem.button else { return }
+        switch status {
+        case .receiverNotFound, .mouseOffline:
+            if let existing = statusItem {
+                NSStatusBar.system.removeStatusItem(existing)
+                statusItem = nil
+            }
+            return
+        case .active, .awaitingAccessibility, .paused:
+            break
+        }
+
+        let item: NSStatusItem
+        if let existing = statusItem {
+            item = existing
+        } else {
+            let created = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+            created.menu = menu
+            statusItem = created
+            item = created
+        }
+
+        guard let button = item.button else { return }
         switch status {
         case .active:
             button.image = iconActive
@@ -84,8 +102,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             button.image = iconInactive
             button.alphaValue = 0.65
         case .receiverNotFound, .mouseOffline:
-            button.image = iconInactive
-            button.alphaValue = 0.45
+            break
         }
     }
 

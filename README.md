@@ -24,6 +24,7 @@ Communicates directly with the mouse over **Logitech HID++ 2.0** (Logi Bolt, Uni
     - Hold + Drag Down → **App Exposé**
     - Hold + Drag Left / Right → **Switch Desktop Left / Right** *(automatically reads your macOS Symbolic HotKeys)*
 - **Sleep-Recovery Watchdog**: Automatically detects volatile hardware RAM resets after mouse sleep or Mac wake and restores all settings silently.
+- **Auto-Hiding Menu Bar Icon**: Automatically hides from the menu bar when the mouse is disconnected or powered off, and reappears the instant it reconnects.
 - **Minimal Footprint**: Pure Swift, ~227 KB stripped arm64 binary, **~13 MB physical memory footprint**, **0% idle CPU**, non-exclusive IOHID access (coexists cleanly with battery monitors like `PowerLevel`).
 - **100% Reversible**: Quitting or pausing `SmoothMX` immediately restores the mouse to pure native hardware mode (`0x2121 = 0x00`, `0x2150 = 0x00`, all buttons undiverted).
 
