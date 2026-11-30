@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import IOKit
 import IOKit.hid
@@ -276,6 +277,10 @@ final class HIDPPController {
         guard inFlightPacket == nil, txQueue.isEmpty else { return }
         let now = CFAbsoluteTimeGetCurrent()
         guard now - lastHardwareActivityTime > 3.0 else { return }
+
+        // Skip polling while the user is idle (mouse asleep) to avoid spurious 0x8F broadcasts on the Bolt bus
+        let idleSeconds = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .mouseMoved)
+        guard idleSeconds < 12.0 else { return }
 
         if mouseSlot == nil || !featureDiscoveryComplete {
             resync(rediscover: true)
